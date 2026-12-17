@@ -1,5 +1,6 @@
 export const PROVIDER = "gemini-decision-adapter";
 export const MODEL = "gemini-decision-1";
+export const MODELS = ["gemini-decision-1", "gemini-decision-2"];
 export const DEFAULT_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/decisions";
 
 export function settings(options = {}) {
@@ -24,7 +25,7 @@ export function apiKeyOf(auth) {
 
 function asGemini(body) {
   if (!object(body) || !Object.hasOwn(body, "state")) throw new Error("a System One object with state is required");
-  if (body.model !== MODEL) throw new Error(`only ${MODEL} is supported`);
+  if (!MODELS.includes(body.model)) throw new Error(`only ${MODELS.join(" or ")} is supported`);
   if (Object.hasOwn(body, "input")) throw new Error("use System One state, not input");
   for (const key of ["audio", "video", "files"]) {
     if (body[key] != null && !(Array.isArray(body[key]) && body[key].length === 0)) throw new Error("put attachments in the media array");
@@ -44,7 +45,7 @@ function asGemini(body) {
   return { ...rest, input: mediaInput(state, images, media), questions };
 }
 
-function asSystemOne(body, questions) {
+function asSystemOne(body, questions, fallbackModel = MODEL) {
   if (!object(body) || body.error || !object(body.answers)) throw new Error("invalid upstream response");
   for (const [name, q] of Object.entries(questions)) {
     const a = Object.hasOwn(body.answers, name) ? body.answers[name] : undefined;
@@ -60,7 +61,7 @@ function asSystemOne(body, questions) {
   const details = usage.input_tokens_by_modality;
   if (details !== undefined && (!Array.isArray(details) || details.some(v => !object(v) || typeof v.modality !== "string" || !Number.isSafeInteger(v.tokens) || v.tokens < 0))) throw new Error("invalid modality token usage");
   return {
-    model: typeof body.model === "string" ? body.model : MODEL,
+    model: typeof body.model === "string" ? body.model : fallbackModel,
     answers: body.answers,
     usage: { input_tokens: usage.total_input_tokens, output_tokens: usage.total_output_tokens, ...(details === undefined ? {} : { input_tokens_by_modality: details }) },
   };
@@ -123,7 +124,7 @@ export function createDecisionFetch({ getAuth, fetchImpl = globalThis.fetch, ...
       return errorResponse(400, "blocked_input", "Gemini Decisions blocked the input; no answers were evaluated", responseHeaders);
     }
     try {
-      return Response.json(asSystemOne(body, request.questions), { headers: responseHeaders });
+      return Response.json(asSystemOne(body, request.questions, request.model), { headers: responseHeaders });
     } catch (e) {
       return errorResponse(502, "invalid_upstream_response", e.message, responseHeaders);
     }

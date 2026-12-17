@@ -1,16 +1,17 @@
-import { createDecisionFetch, settings, apiKeyOf, PROVIDER, MODEL } from "./adapter.mjs";
+import { createDecisionFetch, settings, apiKeyOf, PROVIDER, MODELS } from "./adapter.mjs";
 
-const models = {
-  [MODEL]: {
-    id: MODEL,
-    name: "Gemini Decision 1 · Adapter",
+const models = Object.fromEntries(MODELS.map((id, index) => [
+  id,
+  {
+    id,
+    name: `Gemini Decision ${index + 1} · Adapter`,
     decides: true,
     tool_call: false,
     reasoning: false,
     limit: { context: 0, output: 0 },
     modalities: { input: ["text", "image", "audio", "video", "pdf"], output: ["text"] },
   },
-};
+]));
 
 // Magpie invokes every function exported by the entry point as a plugin factory.
 export const GeminiDecisionPlugin = async (_input, options = {}) => {

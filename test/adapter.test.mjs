@@ -202,3 +202,21 @@ test("invalid key cannot leak through native Headers errors in loader or adapter
   const plugin = await GeminiDecisionPlugin();
   await assert.rejects(plugin.auth.loader(getAuth), e => { assert.doesNotMatch(e.message, /unit-secret|injected/); return true; });
 });
+
+test("gemini-decision-2 is registered and forwarded with matching model", async () => {
+  const plugin = await GeminiDecisionPlugin({}, { endpoint });
+  const config = { provider: {} };
+  await plugin.config(config);
+  const registered = config.provider[plugin.auth.provider].models["gemini-decision-2"];
+  assert.equal(registered.decides, true);
+  assert.equal(registered.id, "gemini-decision-2");
+  const f = createDecisionFetch({ endpoint, getAuth: async () => ({ type: "api", key: "test-key" }), fetchImpl: async (_url, init) => {
+    const sent = JSON.parse(init.body);
+    assert.equal(sent.model, "gemini-decision-2");
+    return Response.json({ answers, usage: { total_input_tokens: 120, total_output_tokens: 0 } });
+  }});
+  const res = await f(url, post({ ...request(), model: "gemini-decision-2" }));
+  assert.equal(res.status, 200);
+  const out = await res.json();
+  assert.equal(out.model, "gemini-decision-2");
+});
