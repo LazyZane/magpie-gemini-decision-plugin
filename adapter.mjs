@@ -3,10 +3,13 @@ export const MODEL = "gemini-decision-1";
 export const MODELS = ["gemini-decision-1", "gemini-decision-2"];
 export const DEFAULT_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/decisions";
 
+const isLoopback = (hostname) => hostname === "127.0.0.1" || hostname === "localhost" || hostname === "[::1]";
+
 export function settings(options = {}) {
   const endpoint = new URL(options.endpoint ?? DEFAULT_ENDPOINT);
-  if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password || endpoint.search || endpoint.hash || !endpoint.pathname.endsWith("/decisions")) {
-    throw new Error("endpoint must be an HTTPS /decisions URL without credentials, query or fragment");
+  const allowedProtocol = endpoint.protocol === "https:" || (endpoint.protocol === "http:" && isLoopback(endpoint.hostname));
+  if (!allowedProtocol || endpoint.username || endpoint.password || endpoint.search || endpoint.hash || !endpoint.pathname.endsWith("/decisions")) {
+    throw new Error("endpoint must be an HTTPS /decisions URL (or HTTP on localhost/127.0.0.1) without credentials, query or fragment");
   }
   const authMode = options.authMode ?? "google";
   if (!["bearer", "google"].includes(authMode)) throw new Error("authMode must be bearer or google");

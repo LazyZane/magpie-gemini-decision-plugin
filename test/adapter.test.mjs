@@ -162,6 +162,12 @@ test("unsafe endpoint configuration is refused before sign-in", () => {
   assert.throws(() => settings({ authMode: "unknown" }));
 });
 
+test("HTTP endpoint is allowed on loopback addresses", () => {
+  for (const endpoint of ["http://127.0.0.1:2048/v1beta/decisions", "http://localhost:2048/v1beta/decisions", "http://[::1]:2048/v1beta/decisions"]) {
+    assert.equal(settings({ endpoint }).endpoint, endpoint);
+  }
+});
+
 test("plugin registers only its decision provider and leaves other providers intact", async () => {
   const plugin = await GeminiDecisionPlugin({}, { endpoint });
   const old = { name: "existing", models: {} };
